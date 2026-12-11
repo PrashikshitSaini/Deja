@@ -20,7 +20,11 @@ if [ ! -x "$PACKAGE_ROOT/bin/deja" ]; then
 fi
 
 mkdir -p "$INSTALL_DIR/bin" "$INSTALL_DIR/shell" "$BIN_DIR" "$(dirname -- "$CONFIG_FILE")"
-cp "$PACKAGE_ROOT/bin/deja" "$INSTALL_DIR/bin/deja"
+# Replace the binary by rename so macOS does not reuse a cached signature for
+# the old inode, which makes the updated binary exit with SIGKILL.
+cp "$PACKAGE_ROOT/bin/deja" "$INSTALL_DIR/bin/deja.new"
+chmod 0755 "$INSTALL_DIR/bin/deja.new"
+mv -f "$INSTALL_DIR/bin/deja.new" "$INSTALL_DIR/bin/deja"
 cp "$PACKAGE_ROOT/shell/deja.zsh" "$INSTALL_DIR/shell/deja.zsh"
 cp "$PACKAGE_ROOT/README.md" "$INSTALL_DIR/README.md"
 if [ -f "$PACKAGE_ROOT/CHANGELOG.md" ]; then
@@ -30,7 +34,6 @@ cp "$PACKAGE_ROOT/deja.json" "$INSTALL_DIR/deja.json"
 if [ -f "$PACKAGE_ROOT/LICENSE" ]; then
   cp "$PACKAGE_ROOT/LICENSE" "$INSTALL_DIR/LICENSE"
 fi
-chmod 0755 "$INSTALL_DIR/bin/deja"
 ln -sfn "$INSTALL_DIR/bin/deja" "$BIN_DIR/deja"
 
 if [ ! -e "$CONFIG_FILE" ]; then
