@@ -212,7 +212,7 @@ func Rank(candidates []model.Candidate, query, cwd string, limit int, now float6
 		} else if strings.Contains(commandText, queryText) {
 			score += 50
 		}
-		score += math.Min(30, math.Log2(float64(candidate.Uses+1))*7)
+		score += math.Log2(float64(candidate.Uses+1)) * 12
 		if cwd != "" && candidate.CWDHits > 0 {
 			score += math.Min(35, 15+math.Log2(float64(candidate.CWDHits+1))*5)
 		}
@@ -228,11 +228,11 @@ func Rank(candidates []model.Candidate, query, cwd string, limit int, now float6
 	}
 
 	sort.SliceStable(ranked, func(left, right int) bool {
-		if ranked[left].Score != ranked[right].Score {
-			return ranked[left].Score > ranked[right].Score
-		}
 		if ranked[left].Uses != ranked[right].Uses {
 			return ranked[left].Uses > ranked[right].Uses
+		}
+		if ranked[left].Score != ranked[right].Score {
+			return ranked[left].Score > ranked[right].Score
 		}
 		if ranked[left].LastRun != ranked[right].LastRun {
 			return ranked[left].LastRun > ranked[right].LastRun

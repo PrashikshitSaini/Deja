@@ -49,6 +49,18 @@ func TestFamilySupportsArbitraryCommandsAndWrappers(t *testing.T) {
 	}
 }
 
+func TestRankOrdersByUsageBeyondTheOldCap(t *testing.T) {
+	candidates := []model.Candidate{
+		{Command: "ls", Family: "ls", Uses: 50},
+		{Command: "ls -la", Family: "ls", Uses: 500},
+		{Command: "ls -lh", Family: "ls", Uses: 120},
+	}
+	ranked := Rank(candidates, "ls", "", 6, 1_000)
+	if len(ranked) != 3 || ranked[0].Uses != 500 || ranked[1].Uses != 120 || ranked[2].Uses != 50 {
+		t.Fatalf("usage order = %v", []int{ranked[0].Uses, ranked[1].Uses, ranked[2].Uses})
+	}
+}
+
 func TestRankPrefersCurrentDirectoryAndSuccessfulFrequentVariants(t *testing.T) {
 	candidates := []model.Candidate{
 		{Command: "git status", Family: "git", Uses: 3, LastRun: 900, Successes: 3, StatusCount: 3, CWDHits: 0},
