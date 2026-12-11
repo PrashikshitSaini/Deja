@@ -1,28 +1,20 @@
-# Deja v0.3.3 - smoother terminal typing
+# Deja v0.3.4 - suggestions ordered by usage
 
-Deja v0.3.3 moves history searches off the shell's redraw path so typing no
-longer waits for suggestions, even with a large history store.
+Deja v0.3.4 makes the palette show what you actually run, most-used first.
 
 ## Highlights
 
-- Asynchronous palette searches through one background worker per shell session.
-- A 50 ms debounce combines rapid typing into fewer searches.
-- An in-memory family index reuses parsed history and reloads when the store changes.
-- Request IDs keep stale responses from replacing current suggestions or insertion text.
-- Regression tests cover cache invalidation, stale responses, private runtime
-  state, worker cleanup, and real-terminal display and Tab insertion.
+- Variants are ordered by recorded usage count, highest count first.
+- Ties break on text match, command family, current directory, success rate,
+  and recency, as before.
+- The frequency term no longer saturates: previously every command with about
+  19 or more runs earned an identical bonus, so a 1000-run command and a
+  20-run command scored the same.
+- The installer replaces the binary by rename, so macOS no longer caches the
+  previous code signature and kills the updated binary on launch.
 
-The worker starts with the first nonempty query and stops when the shell exits.
-There are no new dependencies or history-storage migrations. Cold searches and
-searches after history changes still reload the store, but do so asynchronously.
-
-## Contributor thanks
-
-Thanks to [@0xkaushik-ai](https://github.com/0xkaushik-ai) for spotting the
-performance problem in [#1](https://github.com/PrashikshitSaini/Deja/issues/1)
-and following through with the async worker, session index, and tests in
-[#2](https://github.com/PrashikshitSaini/Deja/pull/2). This release's performance
-fix is their contribution.
+There are no configuration changes and no history-storage migrations. Existing
+`deja.json` files keep working untouched.
 
 ## Updating
 
@@ -41,11 +33,11 @@ configuration to add. It does not edit `.zshrc` itself.
 
 ## Assets
 
-- `deja-v0.3.3-darwin-arm64.tar.gz` - Apple Silicon macOS
-- `deja-v0.3.3-darwin-amd64.tar.gz` - Intel macOS
-- `deja-v0.3.3-linux-arm64.tar.gz` - ARM64 Linux
-- `deja-v0.3.3-linux-amd64.tar.gz` - AMD64 Linux
-- `checksums-v0.3.3.txt` - SHA-256 checksums
+- `deja-v0.3.4-darwin-arm64.tar.gz` - Apple Silicon macOS
+- `deja-v0.3.4-darwin-amd64.tar.gz` - Intel macOS
+- `deja-v0.3.4-linux-arm64.tar.gz` - ARM64 Linux
+- `deja-v0.3.4-linux-amd64.tar.gz` - AMD64 Linux
+- `checksums-v0.3.4.txt` - SHA-256 checksums
 
 See the [README](https://github.com/PrashikshitSaini/Deja#readme) for setup,
 configuration, privacy details, troubleshooting, and source builds.

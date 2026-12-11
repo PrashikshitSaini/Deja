@@ -49,8 +49,8 @@ leaving the prompt. It combines:
   meaningful flag and argument combinations remain visible side by side.
 - **Token-level difference highlighting.** Brackets identify exactly which
   parts change between the visible variants.
-- **Local, explainable ranking.** Text match, command family, frequency,
-  current directory, success rate, and recency determine the order.
+- **Local, explainable ranking.** Variants are ordered by usage; text match,
+  command family, current directory, success rate, and recency break ties.
 - **Insert-only selection.** Tab places a command in the editable prompt. Deja
   never binds Enter and never executes the selection.
 - **A deliberately small local architecture.** One static Go binary, one Zsh
@@ -73,8 +73,8 @@ choosing one.
 - Imports plain and `EXTENDED_HISTORY` Zsh history.
 - Records new commands with working directory, exit status, and duration.
 - Groups duplicate executions into distinct variants with usage counts.
-- Ranks by text match, command family, current directory, success, frequency,
-  and recency.
+- Orders variants by usage count, then by text match, command family, current
+  directory, success, and recency.
 - Highlights tokens that differ between visible variants.
 - Scrolls a viewport through a large ranked candidate pool (up to 100+ rows).
 - Redacts sensitive environment assignments and reusable values such as old
@@ -126,7 +126,7 @@ source "$HOME/.local/share/deja/shell/deja.zsh"
 To pin a version instead of the latest release:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/PrashikshitSaini/Deja/main/scripts/get.sh | DEJA_VERSION=v0.3.3 sh
+curl -fsSL https://raw.githubusercontent.com/PrashikshitSaini/Deja/main/scripts/get.sh | DEJA_VERSION=v0.3.4 sh
 ```
 
 > **Note:** piping curl to sh runs third-party code with your user's
@@ -140,12 +140,12 @@ Download the archive for your platform from
 verify it against `checksums.txt`, then:
 
 ```sh
-tar -xzf deja-v0.3.3-darwin-arm64.tar.gz
-cd deja-v0.3.3-darwin-arm64
+tar -xzf deja-v0.3.4-darwin-arm64.tar.gz
+cd deja-v0.3.4-darwin-arm64
 ./install.sh
 ```
 
-Available archives: `deja-v0.3.3-{darwin,linux}-{arm64,amd64}.tar.gz`.
+Available archives: `deja-v0.3.4-{darwin,linux}-{arm64,amd64}.tar.gz`.
 
 ### Build from source
 
@@ -217,14 +217,14 @@ renders only Deja's own ANSI colors.
 
 ## How ranking works
 
-Six local, explainable signals, in priority order:
+Variants appear in recorded-usage order, highest count first. Variants with the
+same count are ordered by five local, explainable signals, in priority order:
 
 1. Exact command-family matches beat family-prefix matches.
 2. Exact text > prefix text > contained text bonuses.
-3. Bounded frequency bonus.
-4. Current-directory bonus.
-5. Small success-rate bonus.
-6. Time-decaying recency bonus.
+3. Current-directory bonus.
+4. Small success-rate bonus.
+5. Time-decaying recency bonus.
 
 No remote service. No embedding model. No opaque score.
 

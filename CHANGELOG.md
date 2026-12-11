@@ -7,6 +7,18 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [0.3.4] - 2026-12-10
+
+### Fixed
+
+- Variants now appear in recorded-usage order, highest count first. The
+  frequency term saturated at about 19 uses, so every well-used variant
+  contributed the same bonus and the palette ignored the difference between 20
+  and 1000 runs.
+- The installer now replaces the binary by rename instead of copying over it.
+  On macOS an in-place copy can leave the old code signature cached, and the
+  updated binary then exits immediately with SIGKILL.
+
 ## [0.3.3] - 2026-09-23
 
 ### Changed
