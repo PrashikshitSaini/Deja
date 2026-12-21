@@ -13,6 +13,63 @@ import (
 
 func intPointer(value int) *int { return &value }
 
+func TestPlainImportSurvivesHistoryTrimmingAndRepairsLegacyStores(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "history.jsonl")
+	s := New(path)
+	uses := func(query string) map[string]int {
+		t.Helper()
+		candidates, err := s.Search(query, "", 50)
+		if err != nil {
+			t.Fatal(err)
+		}
+		counts := map[string]int{}
+		for _, candidate := range candidates {
+			counts[candidate.Command] = candidate.Uses
+		}
+		return counts
+	}
+	plain := func(commands ...string) []history.Entry {
+		entries := make([]history.Entry, len(commands))
+		for i, command := range commands {
+			entries[i] = history.Entry{Command: command, Ordinal: i + 1}
+		}
+		return entries
+	}
+
+	// Legacy line-number IDs: the same trimmed file imported by many shells.
+	var legacy []byte
+	for shell := 0; shell < 50; shell++ {
+		for i, command := range []string{"cd /a", "cd /b", "cd /b"} {
+			legacy = append(legacy, fmt.Sprintf(`{"id":"import:%d-%d","command":%q,"family":"cd","source":"zsh-history"}`+"\n", shell, i, command)...)
+		}
+	}
+	if err := os.WriteFile(path, legacy, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Record("cd /b", "", intPointer(0), 100, 0); err != nil {
+		t.Fatal(err)
+	}
+
+	// Each import sees a trimmed window whose line numbers have shifted.
+	for _, window := range [][]history.Entry{
+		plain("cd /a", "cd /b", "cd /b", "cd /c"),
+		plain("cd /b", "cd /b", "cd /c", "cd /c"),
+		plain("cd /b", "cd /c", "cd /c"),
+	} {
+		if _, err := s.Import(window, "/home/.zsh_history"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := uses("cd")
+	want := map[string]int{"cd /a": 1, "cd /b": 2, "cd /c": 2}
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Fatalf("uses after trimmed imports = %v, want %v", got, want)
+	}
+	if data, _ := os.ReadFile(path); strings.Contains(string(data), `"import:`) {
+		t.Fatal("legacy import IDs were not repaired")
+	}
+}
+
 func TestImportDeduplicatesAndSearchGroupsDistinctVariants(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "deja", "history.jsonl")
 	historyStore := New(path)

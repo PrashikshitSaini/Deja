@@ -321,10 +321,12 @@ function _deja_precmd() {
     local duration=0
     (( _deja_pending_started > 0 && now > 0 )) && duration=$(( now - _deja_pending_started ))
     (( occurred_at <= 0 )) && occurred_at=${now}
+    # Recording takes the store lock and runs in the background so the next
+    # prompt never waits for it.
     print -rn -- "${_deja_pending_command}" |
       "${DEJA_BIN}" record --stdin --cwd "${_deja_pending_cwd}" \
         --exit-status "${command_status}" --timestamp "${occurred_at}" --duration "${duration}" \
-        >/dev/null 2>&1
+        >/dev/null 2>&1 &!
     _deja_pending_command=""
   fi
 }

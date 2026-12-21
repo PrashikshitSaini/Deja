@@ -199,37 +199,43 @@ func (store Store) addUnique(events []model.Event) (int, error) {
 		if err != nil {
 			return err
 		}
-		seen := make(map[string]bool, len(existing))
-		for _, event := range existing {
-			seen[event.ID] = true
-		}
-
-		file, err := os.OpenFile(store.Path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
-		if err != nil {
-			return err
-		}
-		defer file.Close()
-		if err := os.Chmod(store.Path, 0o600); err != nil {
-			return err
-		}
-		writer := bufio.NewWriter(file)
-		encoder := json.NewEncoder(writer)
-		for _, event := range events {
-			if event.ID == "" || seen[event.ID] {
-				continue
-			}
-			if err := encoder.Encode(event); err != nil {
-				return err
-			}
-			seen[event.ID] = true
-			added++
-		}
-		if err := writer.Flush(); err != nil {
-			return err
-		}
-		return file.Sync()
+		added, err = store.appendUnlocked(existing, events)
+		return err
 	})
 	return added, err
+}
+
+// appendUnlocked writes events whose IDs are not already present.
+func (store Store) appendUnlocked(existing, events []model.Event) (int, error) {
+	seen := make(map[string]bool, len(existing))
+	for _, event := range existing {
+		seen[event.ID] = true
+	}
+	file, err := os.OpenFile(store.Path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		return 0, err
+	}
+	defer file.Close()
+	if err := os.Chmod(store.Path, 0o600); err != nil {
+		return 0, err
+	}
+	writer := bufio.NewWriter(file)
+	encoder := json.NewEncoder(writer)
+	added := 0
+	for _, event := range events {
+		if event.ID == "" || seen[event.ID] {
+			continue
+		}
+		if err := encoder.Encode(event); err != nil {
+			return added, err
+		}
+		seen[event.ID] = true
+		added++
+	}
+	if err := writer.Flush(); err != nil {
+		return added, err
+	}
+	return added, file.Sync()
 }
 
 func (store Store) replaceUnlocked(events []model.Event) error {
@@ -299,25 +305,95 @@ func (store Store) PurgeCommands(match func(command string) bool, apply bool) (i
 	return removed, err
 }
 
+// Import adds history entries. Timestamped (EXTENDED_HISTORY) entries are
+// identified by command and time. Plain entries have no stable identity: Zsh
+// trims the file as it grows, so line numbers shift on every import. A plain
+// command is therefore only topped up until the store holds as many runs of it
+// as the file does, which keeps repeated imports idempotent and avoids
+// double-counting commands that live recording already captured.
 func (store Store) Import(entries []history.Entry, source string) (int, error) {
-	events := make([]model.Event, 0, len(entries))
-	for _, entry := range entries {
-		family := matcher.Family(entry.Command)
-		if family == "" || purgeInvocation(entry.Command) {
-			continue
-		}
-		identity := ""
-		if entry.OccurredAt > 0 {
-			identity = liveIdentity(entry.Command, entry.OccurredAt)
-		} else {
-			identity = "import:" + hash(source, strconv.Itoa(entry.Ordinal), entry.Command)
-		}
-		events = append(events, model.Event{
-			ID: identity, Command: entry.Command, Family: family,
-			OccurredAt: entry.OccurredAt, Duration: entry.Duration, Source: "zsh-history",
-		})
+	store, err := store.resolved()
+	if err != nil {
+		return 0, err
 	}
-	return store.addUnique(events)
+	added := 0
+	err = store.withLock(true, func() error {
+		existing, err := store.loadUnlocked()
+		if err != nil {
+			return err
+		}
+		if collapsed, changed := collapseLegacyImports(existing); changed {
+			if err := store.replaceUnlocked(collapsed); err != nil {
+				return err
+			}
+			existing = collapsed
+		}
+		stored := make(map[string]int, len(existing))
+		for _, event := range existing {
+			stored[event.Command]++
+		}
+		seenInFile := make(map[string]int)
+		events := make([]model.Event, 0)
+		for _, entry := range entries {
+			family := matcher.Family(entry.Command)
+			if family == "" || purgeInvocation(entry.Command) {
+				continue
+			}
+			identity := ""
+			if entry.OccurredAt > 0 {
+				identity = liveIdentity(entry.Command, entry.OccurredAt)
+			} else {
+				seenInFile[entry.Command]++
+				occurrence := seenInFile[entry.Command]
+				if occurrence <= stored[entry.Command] {
+					continue
+				}
+				identity = plainImportIdentity(entry.Command, occurrence)
+			}
+			events = append(events, model.Event{
+				ID: identity, Command: entry.Command, Family: family,
+				OccurredAt: entry.OccurredAt, Duration: entry.Duration, Source: "zsh-history",
+			})
+		}
+		added, err = store.appendUnlocked(existing, events)
+		return err
+	})
+	return added, err
+}
+
+func plainImportIdentity(command string, occurrence int) string {
+	return "zsh:" + hash(command, strconv.Itoa(occurrence))
+}
+
+// collapseLegacyImports repairs stores written before v0.3.5, whose plain
+// imports were keyed by line number and re-imported every time Zsh trimmed its
+// history file. Those counts are unrecoverable, so a command keeps one legacy
+// event only when nothing else records it; later imports top it up again.
+func collapseLegacyImports(events []model.Event) ([]model.Event, bool) {
+	recorded := make(map[string]bool)
+	legacy := false
+	for _, event := range events {
+		if strings.HasPrefix(event.ID, "import:") {
+			legacy = true
+		} else {
+			recorded[event.Command] = true
+		}
+	}
+	if !legacy {
+		return events, false
+	}
+	kept := make([]model.Event, 0, len(events))
+	for _, event := range events {
+		if strings.HasPrefix(event.ID, "import:") {
+			if recorded[event.Command] {
+				continue
+			}
+			recorded[event.Command] = true
+			event.ID = plainImportIdentity(event.Command, 1)
+		}
+		kept = append(kept, event)
+	}
+	return kept, true
 }
 
 func (store Store) Record(command, cwd string, exitStatus *int, occurredAt, duration float64) (bool, error) {

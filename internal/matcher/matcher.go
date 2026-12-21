@@ -227,7 +227,14 @@ func Rank(candidates []model.Candidate, query, cwd string, limit int, now float6
 		ranked = append(ranked, candidate)
 	}
 
+	typed := func(candidate model.Candidate) bool {
+		return strings.ToLower(strings.TrimSpace(candidate.DisplayCommand())) == queryText
+	}
 	sort.SliceStable(ranked, func(left, right int) bool {
+		// A variant identical to the typed text has nothing to insert.
+		if leftTyped, rightTyped := typed(ranked[left]), typed(ranked[right]); leftTyped != rightTyped {
+			return rightTyped
+		}
 		if ranked[left].Uses != ranked[right].Uses {
 			return ranked[left].Uses > ranked[right].Uses
 		}

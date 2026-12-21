@@ -61,6 +61,18 @@ func TestRankOrdersByUsageBeyondTheOldCap(t *testing.T) {
 	}
 }
 
+func TestRankPlacesTheAlreadyTypedCommandLast(t *testing.T) {
+	candidates := []model.Candidate{
+		{Command: "cd", Family: "cd", Uses: 190},
+		{Command: "cd /work", Family: "cd", Uses: 242},
+		{Command: "cd /ops", Family: "cd", Uses: 77},
+	}
+	ranked := Rank(candidates, "cd", "", 6, 1_000)
+	if len(ranked) != 3 || ranked[0].Command != "cd /work" || ranked[1].Command != "cd /ops" || ranked[2].Command != "cd" {
+		t.Fatalf("order = %v, %v, %v", ranked[0].Command, ranked[1].Command, ranked[2].Command)
+	}
+}
+
 func TestRankPrefersCurrentDirectoryAndSuccessfulFrequentVariants(t *testing.T) {
 	candidates := []model.Candidate{
 		{Command: "git status", Family: "git", Uses: 3, LastRun: 900, Successes: 3, StatusCount: 3, CWDHits: 0},
