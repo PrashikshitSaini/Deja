@@ -1,20 +1,26 @@
-# Deja v0.3.4 - suggestions ordered by usage
+# Deja v0.3.5 - fast again with large histories
 
-Deja v0.3.4 makes the palette show what you actually run, most-used first.
+Deja v0.3.5 fixes a history-import bug that made the store grow with every new
+shell, slowing suggestions and distorting usage counts.
 
 ## Highlights
 
-- Variants are ordered by recorded usage count, highest count first.
-- Ties break on text match, command family, current directory, success rate,
-  and recency, as before.
-- The frequency term no longer saturates: previously every command with about
-  19 or more runs earned an identical bonus, so a 1000-run command and a
-  20-run command scored the same.
-- The installer replaces the binary by rename, so macOS no longer caches the
-  previous code signature and kills the updated binary on launch.
+- Plain Zsh history is no longer re-imported by every new shell. Zsh trims its
+  history file as it grows, and Deja keyed imports by line number, so each trim
+  produced a full set of duplicate events. One affected store had grown to
+  213,000 events (46 MB) from a 1,000-line history file.
+- Existing stores are repaired automatically. On that store, the repair cut it
+  to 3,500 events (1 MB), and cold searches fell from about 590 ms to 15 ms.
+- Usage counts reflect how often commands actually ran, so most-used ordering
+  works as intended. Inflated legacy counts cannot be recovered; affected
+  commands restart from their current history and live-recorded runs.
+- A suggestion identical to what you typed (bare `cd` while typing `cd`) now
+  sorts last, because Tab has nothing to insert.
+- Recording a command runs in the background, so the prompt returns
+  immediately after each command.
 
-There are no configuration changes and no history-storage migrations. Existing
-`deja.json` files keep working untouched.
+The repair runs on the first shell start after updating. No configuration
+changes are needed.
 
 ## Updating
 
@@ -33,11 +39,11 @@ configuration to add. It does not edit `.zshrc` itself.
 
 ## Assets
 
-- `deja-v0.3.4-darwin-arm64.tar.gz` - Apple Silicon macOS
-- `deja-v0.3.4-darwin-amd64.tar.gz` - Intel macOS
-- `deja-v0.3.4-linux-arm64.tar.gz` - ARM64 Linux
-- `deja-v0.3.4-linux-amd64.tar.gz` - AMD64 Linux
-- `checksums-v0.3.4.txt` - SHA-256 checksums
+- `deja-v0.3.5-darwin-arm64.tar.gz` - Apple Silicon macOS
+- `deja-v0.3.5-darwin-amd64.tar.gz` - Intel macOS
+- `deja-v0.3.5-linux-arm64.tar.gz` - ARM64 Linux
+- `deja-v0.3.5-linux-amd64.tar.gz` - AMD64 Linux
+- `checksums-v0.3.5.txt` - SHA-256 checksums
 
 See the [README](https://github.com/PrashikshitSaini/Deja#readme) for setup,
 configuration, privacy details, troubleshooting, and source builds.

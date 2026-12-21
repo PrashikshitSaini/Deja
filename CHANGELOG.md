@@ -7,6 +7,29 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [0.3.5] - 2026-12-21
+
+### Fixed
+
+- Plain (non-`EXTENDED_HISTORY`) Zsh history was re-imported in full by every
+  new shell. Imports were keyed by line number, and Zsh trims its history file
+  as it grows, so every trim shifted the numbers and created new events. Stores
+  grew without bound (one reached 213,000 events from a 1,000-line history
+  file), searches slowed to more than half a second, and usage counts reflected
+  how many shells were opened rather than how often a command ran. Plain
+  commands are now only topped up to the number of runs the history file holds,
+  so imports are idempotent and do not double-count live-recorded commands.
+- Existing stores are repaired automatically on the next import. Inflated
+  legacy counts cannot be recovered, so each affected command keeps one event
+  unless live recording already holds it; real counts build up from there.
+- A variant identical to the typed text (bare `cd` while typing `cd`) now
+  sorts last, because Tab has nothing to insert.
+
+### Changed
+
+- Command recording runs in the background, so the next prompt no longer
+  waits for the store to be rescanned.
+
 ## [0.3.4] - 2026-12-10
 
 ### Fixed
@@ -123,7 +146,9 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - Empty-prompt Up/Down behavior falls back to native Zsh history navigation.
 - Commands beginning with a space are excluded from live recording.
 
-[Unreleased]: https://github.com/PrashikshitSaini/Deja/compare/v0.3.3...HEAD
+[Unreleased]: https://github.com/PrashikshitSaini/Deja/compare/v0.3.5...HEAD
+[0.3.5]: https://github.com/PrashikshitSaini/Deja/compare/v0.3.4...v0.3.5
+[0.3.4]: https://github.com/PrashikshitSaini/Deja/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/PrashikshitSaini/Deja/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/PrashikshitSaini/Deja/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/PrashikshitSaini/Deja/compare/v0.3.0...v0.3.1
