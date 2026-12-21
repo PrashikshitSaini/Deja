@@ -1,26 +1,17 @@
-# Deja v0.3.5 - fast again with large histories
+# Deja v0.3.6 - better matches first
 
-Deja v0.3.5 fixes a history-import bug that made the store grow with every new
-shell, slowing suggestions and distorting usage counts.
+Deja v0.3.6 ranks suggestions by how well they match what you typed before
+how often they ran.
 
 ## Highlights
 
-- Plain Zsh history is no longer re-imported by every new shell. Zsh trims its
-  history file as it grows, and Deja keyed imports by line number, so each trim
-  produced a full set of duplicate events. One affected store had grown to
-  213,000 events (46 MB) from a 1,000-line history file.
-- Existing stores are repaired automatically. On that store, the repair cut it
-  to 3,500 events (1 MB), and cold searches fell from about 590 ms to 15 ms.
-- Usage counts reflect how often commands actually ran, so most-used ordering
-  works as intended. Inflated legacy counts cannot be recovered; affected
-  commands restart from their current history and live-recorded runs.
-- A suggestion identical to what you typed (bare `cd` while typing `cd`) now
-  sorts last, because Tab has nothing to insert.
-- Recording a command runs in the background, so the prompt returns
-  immediately after each command.
+- Typed words that start a word or a folder name now rank first. Typing
+  `cd Op` lists `.../Ops` ahead of a more-used path that only contains "op"
+  inside `openrouter`.
+- Usage count still orders suggestions that match equally well.
+- Typing only the command name, such as `cd`, still lists variants by usage.
 
-The repair runs on the first shell start after updating. No configuration
-changes are needed.
+There are no configuration changes and no history-storage migrations.
 
 ## Updating
 
@@ -39,11 +30,11 @@ configuration to add. It does not edit `.zshrc` itself.
 
 ## Assets
 
-- `deja-v0.3.5-darwin-arm64.tar.gz` - Apple Silicon macOS
-- `deja-v0.3.5-darwin-amd64.tar.gz` - Intel macOS
-- `deja-v0.3.5-linux-arm64.tar.gz` - ARM64 Linux
-- `deja-v0.3.5-linux-amd64.tar.gz` - AMD64 Linux
-- `checksums-v0.3.5.txt` - SHA-256 checksums
+- `deja-v0.3.6-darwin-arm64.tar.gz` - Apple Silicon macOS
+- `deja-v0.3.6-darwin-amd64.tar.gz` - Intel macOS
+- `deja-v0.3.6-linux-arm64.tar.gz` - ARM64 Linux
+- `deja-v0.3.6-linux-amd64.tar.gz` - AMD64 Linux
+- `checksums-v0.3.6.txt` - SHA-256 checksums
 
 See the [README](https://github.com/PrashikshitSaini/Deja#readme) for setup,
 configuration, privacy details, troubleshooting, and source builds.

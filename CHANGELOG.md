@@ -7,6 +7,16 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [0.3.6] - 2026-12-21
+
+### Fixed
+
+- Match quality now outranks usage count. Typed words that start a word or the
+  final path component (`cd op` → `.../Ops`) rank above matches buried inside a
+  longer word (`.../app-openrouter/...`), even when the weaker match ran more
+  often. Usage still orders variants of equal match quality, and a query with
+  only the command name is ordered by usage alone.
+
 ## [0.3.5] - 2026-12-21
 
 ### Fixed
@@ -146,7 +156,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - Empty-prompt Up/Down behavior falls back to native Zsh history navigation.
 - Commands beginning with a space are excluded from live recording.
 
-[Unreleased]: https://github.com/PrashikshitSaini/Deja/compare/v0.3.5...HEAD
+[Unreleased]: https://github.com/PrashikshitSaini/Deja/compare/v0.3.6...HEAD
+[0.3.6]: https://github.com/PrashikshitSaini/Deja/compare/v0.3.5...v0.3.6
 [0.3.5]: https://github.com/PrashikshitSaini/Deja/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/PrashikshitSaini/Deja/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/PrashikshitSaini/Deja/compare/v0.3.2...v0.3.3
