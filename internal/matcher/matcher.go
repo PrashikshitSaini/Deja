@@ -187,11 +187,50 @@ func tokensMatch(query, command string) bool {
 	return len(queryWords) > 0
 }
 
+// matchQuality scores how strongly each typed word matches, in order: 3 when a
+// word or its final path component starts with it ("op" → ".../Ops"), 2 when
+// an inner part does (".../app-openrouter/..."), and 1 for any other substring.
+func matchQuality(query, command string) int {
+	commandWords := Words(strings.ToLower(command))
+	quality, next := 0, 0
+	for _, queryWord := range Words(strings.ToLower(query)) {
+		best, bestIndex := 1, -1
+		for index := next; index < len(commandWords) && best < 3; index++ {
+			word := commandWords[index]
+			tier := 0
+			if strings.HasPrefix(word, queryWord) ||
+				strings.HasPrefix(word[strings.LastIndex(word, "/")+1:], queryWord) {
+				tier = 3
+			} else {
+				for _, part := range strings.FieldsFunc(word, func(r rune) bool { return strings.ContainsRune("/-_.=:", r) }) {
+					if strings.HasPrefix(part, queryWord) {
+						tier = 2
+						break
+					}
+				}
+			}
+			if tier > best || (bestIndex < 0 && strings.Contains(word, queryWord)) {
+				best, bestIndex = max(best, tier), index
+			}
+		}
+		if bestIndex >= 0 {
+			next = bestIndex + 1
+		}
+		quality += best
+	}
+	return quality
+}
+
 // Rank filters and orders variants using only explainable, local signals.
 func Rank(candidates []model.Candidate, query, cwd string, limit int, now float64) []model.Candidate {
 	queryText := strings.ToLower(strings.TrimSpace(query))
 	requestedFamily := Family(query)
-	ranked := make([]model.Candidate, 0, len(candidates))
+	type rankedCandidate struct {
+		model.Candidate
+		quality int
+		typed   bool
+	}
+	ranked := make([]rankedCandidate, 0, len(candidates))
 
 	for _, candidate := range candidates {
 		displayCommand := candidate.DisplayCommand()
@@ -224,16 +263,22 @@ func Rank(candidates []model.Candidate, query, cwd string, limit int, now float6
 			score += 20 / (1 + ageDays/14)
 		}
 		candidate.Score = score
-		ranked = append(ranked, candidate)
+		ranked = append(ranked, rankedCandidate{
+			Candidate: candidate,
+			quality:   matchQuality(query, displayCommand),
+			typed:     commandText == queryText,
+		})
 	}
 
-	typed := func(candidate model.Candidate) bool {
-		return strings.ToLower(strings.TrimSpace(candidate.DisplayCommand())) == queryText
-	}
 	sort.SliceStable(ranked, func(left, right int) bool {
 		// A variant identical to the typed text has nothing to insert.
-		if leftTyped, rightTyped := typed(ranked[left]), typed(ranked[right]); leftTyped != rightTyped {
-			return rightTyped
+		if ranked[left].typed != ranked[right].typed {
+			return ranked[right].typed
+		}
+		// How well the typed words match beats how often a variant ran, so
+		// "cd op" prefers ".../Ops" over a busier path that merely contains "op".
+		if ranked[left].quality != ranked[right].quality {
+			return ranked[left].quality > ranked[right].quality
 		}
 		if ranked[left].Uses != ranked[right].Uses {
 			return ranked[left].Uses > ranked[right].Uses
@@ -252,5 +297,9 @@ func Rank(candidates []model.Candidate, query, cwd string, limit int, now float6
 	if len(ranked) > limit {
 		ranked = ranked[:limit]
 	}
-	return ranked
+	result := make([]model.Candidate, len(ranked))
+	for index := range ranked {
+		result[index] = ranked[index].Candidate
+	}
+	return result
 }

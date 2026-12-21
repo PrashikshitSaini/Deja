@@ -1,6 +1,7 @@
 package matcher
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/PrashikshitSaini/Deja/internal/model"
@@ -58,6 +59,28 @@ func TestRankOrdersByUsageBeyondTheOldCap(t *testing.T) {
 	ranked := Rank(candidates, "ls", "", 6, 1_000)
 	if len(ranked) != 3 || ranked[0].Uses != 500 || ranked[1].Uses != 120 || ranked[2].Uses != 50 {
 		t.Fatalf("usage order = %v", []int{ranked[0].Uses, ranked[1].Uses, ranked[2].Uses})
+	}
+}
+
+func TestRankPrefersStrongerMatchesOverUsage(t *testing.T) {
+	candidates := []model.Candidate{
+		{Command: "cd /p/app-openrouter/ui-redesign", Family: "cd", Uses: 242},
+		{Command: "cd /p/SFAA/Ops", Family: "cd", Uses: 77},
+		{Command: "cd /p/app-openrouter/tui", Family: "cd", Uses: 61},
+		{Command: "cd /p/shop", Family: "cd", Uses: 500},
+	}
+	ranked := Rank(candidates, "cd Op", "", 6, 1_000)
+	got := []string{}
+	for _, candidate := range ranked {
+		got = append(got, candidate.Command)
+	}
+	want := []string{"cd /p/SFAA/Ops", "cd /p/app-openrouter/ui-redesign", "cd /p/app-openrouter/tui", "cd /p/shop"}
+	if strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Fatalf("order = %q, want %q", got, want)
+	}
+	// With only the family typed, usage alone still decides.
+	if ranked := Rank(candidates, "cd", "", 6, 1_000); ranked[0].Command != "cd /p/shop" {
+		t.Fatalf("family-only top = %q", ranked[0].Command)
 	}
 }
 
