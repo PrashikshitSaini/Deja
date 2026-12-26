@@ -7,6 +7,8 @@
 [![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](./CONTRIBUTING.md)
 
+![Deja demo: typing docker lists every past docker command, the arrow key picks one, and Tab puts it back in the prompt without running it. Saved API keys show as redacted.](./docs/demo.gif)
+
 Deja turns Zsh history into a fast, interactive command palette. Type the start
 of a command, see every variation you ran before side by side, scroll through
 old and rare matches, and press Tab to bring one back for editing.
